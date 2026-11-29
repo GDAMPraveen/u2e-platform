@@ -49,13 +49,13 @@ const upload = multer({
 // USER (SEEKER) FLOW
 // ===================================================
 
-// 1. Initial Sign-up
+// 1. Seeker Sign Up
 router.post('/seeker/register', async (req, res) => {
   try {
-    const { name, mobile, email, aadharNumber, panNumber } = req.body;
+    const { name, mobile, email, password, aadharNumber, panNumber } = req.body;
 
-    if (!name || !mobile || !email || !aadharNumber) {
-      return res.status(400).json({ error: 'Name, Mobile, Email, and Aadhaar are mandatory.' });
+    if (!name || !mobile || !email || !password || !aadharNumber) {
+      return res.status(400).json({ error: 'Name, Mobile, Email, Password, and Aadhaar are mandatory.' });
     }
 
     const seeker = new Seeker({
@@ -63,18 +63,54 @@ router.post('/seeker/register', async (req, res) => {
       mobile,
       isMobileVerified: true,
       email,
+      password,
       isEmailVerified: true,
       aadharNumber,
       panNumber: panNumber?.trim() ? panNumber.trim().toUpperCase() : null,
     });
 
     await seeker.save();
-    res.status(201).json({ message: 'Registration initial step completed', seekerId: seeker._id });
+    res.status(201).json({
+      message: 'Account created successfully',
+      seekerId: seeker._id,
+      name: seeker.name,
+      isProfileComplete: seeker.isProfileComplete,
+    });
   } catch (error) {
     if (error.code === 11000) {
       return res.status(400).json({ error: 'User with this Email, Mobile, or Aadhaar already exists.' });
     }
     res.status(400).json({ error: error.message });
+  }
+});
+
+// 1b. Seeker Sign In
+router.post('/seeker/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
+
+    const seeker = await Seeker.findOne({ email: email.trim().toLowerCase() }).select('+password');
+    if (!seeker) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    const isMatch = await bcrypt.compare(password, seeker.password);
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    res.json({
+      message: 'Login successful',
+      seekerId: seeker._id,
+      name: seeker.name,
+      isProfileComplete: seeker.isProfileComplete,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 });
 

@@ -23,6 +23,12 @@ const seekerSchema = new mongoose.Schema({
     lowercase: true,
     match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email address'],
   },
+  password: {
+    type: String,
+    required: [true, 'Password is required'],
+    minlength: [6, 'Password must be at least 6 characters'],
+    select: false,
+  },
   isEmailVerified: { type: Boolean, default: false },
 
   // Government IDs with strict formatting rules
@@ -69,6 +75,13 @@ const seekerSchema = new mongoose.Schema({
   isProfileComplete: { type: Boolean, default: false },
 }, { timestamps: true });
 
+// Auto-hash seeker password before saving (Mongoose 9 compatible)
+seekerSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  const salt = await bcrypt.genSalt(10);
+  this.password = await bcrypt.hash(this.password, salt);
+});
+
 // 2. Admin / Company Schema
 const adminSchema = new mongoose.Schema({
   username: {
@@ -87,7 +100,7 @@ const adminSchema = new mongoose.Schema({
   role: { type: String, default: 'admin', enum: ['admin', 'superadmin'] },
 }, { timestamps: true });
 
-// Mongoose 9 compatible async pre-save hook (no next() parameter)
+// Auto-hash admin password before saving (Mongoose 9 compatible)
 adminSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   const salt = await bcrypt.genSalt(10);
