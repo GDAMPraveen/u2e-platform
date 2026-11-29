@@ -1,16 +1,17 @@
 import React, { useState, useContext } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { SeekerContext } from '../App';
 
 export default function Register() {
   const navigate = useNavigate();
-  const { saveSeekerId } = useContext(SeekerContext);
+  const { saveSeekerSession } = useContext(SeekerContext);
 
   const [form, setForm] = useState({
     name: '',
     mobile: '',
     email: '',
+    password: '',
     aadharNumber: '',
     panNumber: '',
   });
@@ -19,10 +20,7 @@ export default function Register() {
   const [error, setError] = useState(null);
 
   const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
+    setForm({ ...form, [e.target.name]: e.target.value });
   };
 
   const handleSubmit = async (e) => {
@@ -34,13 +32,18 @@ export default function Register() {
       name: form.name.trim(),
       mobile: form.mobile.trim(),
       email: form.email.trim(),
+      password: form.password,
       aadharNumber: form.aadharNumber.trim(),
       panNumber: form.panNumber.trim() ? form.panNumber.trim().toUpperCase() : undefined,
     };
 
     try {
       const res = await axios.post('/api/seeker/register', payload);
-      saveSeekerId(res.data.seekerId);
+      saveSeekerSession({
+        seekerId: res.data.seekerId,
+        name: res.data.name,
+        isProfileComplete: res.data.isProfileComplete,
+      });
       navigate('/upload-selfie');
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed. Please try again.');
@@ -54,7 +57,7 @@ export default function Register() {
       <div style={styles.card}>
         <div style={styles.header}>
           <h2 style={styles.title}>Create Candidate Account</h2>
-          <p style={styles.subtitle}>Step 1: Basic Information</p>
+          <p style={styles.subtitle}>Step 1: Basic Information & Credentials</p>
         </div>
 
         {error && <div style={styles.errorBox}>{error}</div>}
@@ -103,6 +106,21 @@ export default function Register() {
             </div>
           </div>
 
+          <div style={styles.inputGroup}>
+            <label style={styles.label} htmlFor="password">Password *</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              minLength={6}
+              placeholder="Minimum 6 characters"
+              required
+              value={form.password}
+              onChange={handleChange}
+              style={styles.input}
+            />
+          </div>
+
           <div style={styles.row}>
             <div style={styles.inputGroup}>
               <label style={styles.label} htmlFor="aadharNumber">Aadhaar Number *</label>
@@ -139,9 +157,14 @@ export default function Register() {
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
             }}
           >
-            {isSubmitting ? 'Creating Account...' : 'Continue to Photo Upload'}
+            {isSubmitting ? 'Creating Account...' : 'Create Account & Continue'}
           </button>
         </form>
+
+        <p style={styles.footerText}>
+          Already have an account?{' '}
+          <Link to="/signin" style={styles.link}>Sign In</Link>
+        </p>
       </div>
     </div>
   );
@@ -155,7 +178,6 @@ const styles = {
     minHeight: '80vh',
     padding: '20px',
     fontFamily: 'system-ui, -apple-system, sans-serif',
-    backgroundColor: '#f9fafb',
   },
   card: {
     backgroundColor: '#ffffff',
@@ -163,12 +185,12 @@ const styles = {
     maxWidth: '600px',
     padding: '40px',
     borderRadius: '12px',
-    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
     border: '1px solid #e5e7eb',
   },
   header: {
     textAlign: 'center',
-    marginBottom: '32px',
+    marginBottom: '28px',
   },
   title: {
     margin: 0,
@@ -194,17 +216,17 @@ const styles = {
   form: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '20px',
+    gap: '18px',
   },
   row: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-    gap: '20px',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+    gap: '18px',
   },
   inputGroup: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px',
+    gap: '6px',
   },
   label: {
     fontSize: '0.875rem',
@@ -218,11 +240,10 @@ const styles = {
     fontSize: '1rem',
     color: '#111827',
     outline: 'none',
-    transition: 'border-color 0.2s',
     backgroundColor: '#fff',
   },
   submitButton: {
-    marginTop: '12px',
+    marginTop: '10px',
     padding: '14px 24px',
     backgroundColor: '#2563eb',
     color: '#ffffff',
@@ -230,6 +251,16 @@ const styles = {
     borderRadius: '8px',
     fontSize: '1rem',
     fontWeight: '600',
-    transition: 'background-color 0.2s',
+  },
+  footerText: {
+    marginTop: '24px',
+    textAlign: 'center',
+    fontSize: '0.9rem',
+    color: '#6b7280',
+  },
+  link: {
+    color: '#2563eb',
+    fontWeight: '600',
+    textDecoration: 'none',
   },
 };

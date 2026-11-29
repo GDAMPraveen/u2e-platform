@@ -7,28 +7,85 @@ export default function AdminLogin() {
   const { login } = useContext(AdminContext);
   const navigate = useNavigate();
 
+  const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
+  const [form, setForm] = useState({
+    companyName: '',
+    username: '',
+    password: '',
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const handleSeed = async () => {
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const switchMode = (newMode) => {
+    setMode(newMode);
+    setError(null);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     setIsLoading(true);
     setError(null);
-    
+
     try {
-      const res = await axios.post('/api/admin/seed', {
-        username: 'recruiter_' + Math.floor(Math.random() * 1000),
-        password: 'AdminPassword123',
-        companyName: 'TechSolutions India'
-      });
-      
-      login({ 
-        adminId: res.data.admin._id, 
-        companyName: res.data.admin.companyName 
-      });
-      
+      if (mode === 'signin') {
+        const res = await axios.post('/api/admin/login', {
+          username: form.username.trim().toLowerCase(),
+          password: form.password,
+        });
+
+        login({
+          adminId: res.data.adminId,
+          companyName: res.data.companyName,
+        });
+      } else {
+        const res = await axios.post('/api/admin/seed', {
+          companyName: form.companyName.trim(),
+          username: form.username.trim().toLowerCase(),
+          password: form.password,
+        });
+
+        login({
+          adminId: res.data.admin._id,
+          companyName: res.data.admin.companyName,
+        });
+      }
+
       navigate('/jobs');
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to create demo environment. Please try again.');
+      setError(
+        err.response?.data?.error ||
+          (mode === 'signin'
+            ? 'Invalid username or password.'
+            : 'Could not create recruiter account. Please try again.')
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const res = await axios.post('/api/admin/seed', {
+        username: 'recruiter_' + Math.floor(Math.random() * 10000),
+        password: 'AdminPassword123',
+        companyName: 'TechSolutions India',
+      });
+
+      login({
+        adminId: res.data.admin._id,
+        companyName: res.data.admin.companyName,
+      });
+
+      navigate('/jobs');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to create demo workspace.');
     } finally {
       setIsLoading(false);
     }
@@ -37,58 +94,132 @@ export default function AdminLogin() {
   return (
     <div style={styles.container}>
       <div style={styles.card}>
-        
-        {/* Decorative Icon/Logo Placeholder */}
         <div style={styles.iconContainer}>
           <svg style={styles.icon} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+            />
           </svg>
         </div>
 
         <div style={styles.header}>
-          <h2 style={styles.title}>Recruiter Portal</h2>
-          <p style={styles.subtitle}>Demo Environment Access</p>
-        </div>
-
-        {error && (
-          <div style={styles.errorBox}>
-            {error}
-          </div>
-        )}
-
-        <div style={styles.infoBox}>
-          <p style={styles.infoText}>
-            Click below to instantly generate a mock recruiter profile and log in to the dashboard.
+          <h2 style={styles.title}>Employer Portal</h2>
+          <p style={styles.subtitle}>
+            {mode === 'signin'
+              ? 'Sign in to manage jobs and review candidates'
+              : 'Create a recruiter account for your company'}
           </p>
         </div>
 
-        <button 
-          onClick={handleSeed} 
+        {/* Mode Tabs */}
+        <div style={styles.tabs}>
+          <button
+            type="button"
+            onClick={() => switchMode('signin')}
+            style={mode === 'signin' ? { ...styles.tab, ...styles.tabActive } : styles.tab}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMode('signup')}
+            style={mode === 'signup' ? { ...styles.tab, ...styles.tabActive } : styles.tab}
+          >
+            Create Account
+          </button>
+        </div>
+
+        {error && <div style={styles.errorBox}>{error}</div>}
+
+        <form onSubmit={handleSubmit} style={styles.form}>
+          {mode === 'signup' && (
+            <div style={styles.inputGroup}>
+              <label style={styles.label} htmlFor="companyName">Company Name</label>
+              <input
+                id="companyName"
+                name="companyName"
+                placeholder="e.g. Acme Technologies"
+                required
+                value={form.companyName}
+                onChange={handleChange}
+                style={styles.input}
+              />
+            </div>
+          )}
+
+          <div style={styles.inputGroup}>
+            <label style={styles.label} htmlFor="username">Username</label>
+            <input
+              id="username"
+              name="username"
+              placeholder="e.g. hr_acme"
+              required
+              value={form.username}
+              onChange={handleChange}
+              style={styles.input}
+            />
+          </div>
+
+          <div style={styles.inputGroup}>
+            <label style={styles.label} htmlFor="password">Password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              minLength={6}
+              placeholder="Enter password"
+              required
+              value={form.password}
+              onChange={handleChange}
+              style={styles.input}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={isLoading}
+            style={{
+              ...styles.button,
+              opacity: isLoading ? 0.75 : 1,
+              cursor: isLoading ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {isLoading
+              ? mode === 'signin'
+                ? 'Signing In...'
+                : 'Creating Account...'
+              : mode === 'signin'
+              ? 'Sign In'
+              : 'Create Recruiter Account'}
+          </button>
+        </form>
+
+        <div style={styles.dividerRow}>
+          <span style={styles.dividerLine} />
+          <span style={styles.dividerText}>or</span>
+          <span style={styles.dividerLine} />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDemoLogin}
           disabled={isLoading}
           style={{
-            ...styles.button,
-            opacity: isLoading ? 0.8 : 1,
-            cursor: isLoading ? 'not-allowed' : 'pointer'
+            ...styles.demoButton,
+            opacity: isLoading ? 0.7 : 1,
+            cursor: isLoading ? 'not-allowed' : 'pointer',
           }}
         >
-          {isLoading ? (
-            <span style={styles.buttonContent}>
-              <svg style={styles.spinner} viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <circle cx="12" cy="12" r="10" strokeWidth="4" strokeOpacity="0.25"></circle>
-                <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              Generating Workspace...
-            </span>
-          ) : (
-            'Generate & Login Demo Admin'
-          )}
+          Quick Demo Workspace (Auto-Generate)
         </button>
       </div>
     </div>
   );
 }
 
-// Extracted Styles
 const styles = {
   container: {
     display: 'flex',
@@ -96,37 +227,35 @@ const styles = {
     alignItems: 'center',
     minHeight: '80vh',
     padding: '20px',
-    backgroundColor: '#f8fafc',
     fontFamily: 'system-ui, -apple-system, sans-serif',
   },
   card: {
     backgroundColor: '#ffffff',
     width: '100%',
-    maxWidth: '420px',
-    padding: '40px 32px',
+    maxWidth: '440px',
+    padding: '36px 32px',
     borderRadius: '16px',
-    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
-    border: '1px solid #f1f5f9',
-    textAlign: 'center',
+    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04)',
+    border: '1px solid #e2e8f0',
   },
   iconContainer: {
-    width: '64px',
-    height: '64px',
-    backgroundColor: '#0f172a', // Dark enterprise blue
-    borderRadius: '16px',
+    width: '56px',
+    height: '56px',
+    backgroundColor: '#0f172a',
+    borderRadius: '14px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 24px auto',
-    boxShadow: '0 4px 6px -1px rgba(15, 23, 42, 0.2)',
+    margin: '0 auto 20px auto',
   },
   icon: {
-    width: '32px',
-    height: '32px',
+    width: '28px',
+    height: '28px',
     color: '#ffffff',
   },
   header: {
-    marginBottom: '24px',
+    textAlign: 'center',
+    marginBottom: '20px',
   },
   title: {
     margin: 0,
@@ -135,60 +264,103 @@ const styles = {
     color: '#0f172a',
   },
   subtitle: {
-    margin: '8px 0 0 0',
+    margin: '6px 0 0 0',
     color: '#64748b',
-    fontSize: '0.95rem',
+    fontSize: '0.9rem',
+  },
+  tabs: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: '8px',
+    backgroundColor: '#f1f5f9',
+    padding: '4px',
+    borderRadius: '10px',
+    marginBottom: '20px',
+  },
+  tab: {
+    padding: '10px',
+    border: 'none',
+    borderRadius: '8px',
+    backgroundColor: 'transparent',
+    color: '#64748b',
+    fontWeight: '600',
+    fontSize: '0.9rem',
+    cursor: 'pointer',
+  },
+  tabActive: {
+    backgroundColor: '#ffffff',
+    color: '#0f172a',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08)',
   },
   errorBox: {
     backgroundColor: '#fef2f2',
     color: '#991b1b',
     padding: '12px',
     borderRadius: '8px',
-    marginBottom: '24px',
+    marginBottom: '18px',
     border: '1px solid #fecaca',
     fontSize: '0.875rem',
+    textAlign: 'center',
   },
-  infoBox: {
-    backgroundColor: '#f1f5f9',
-    padding: '16px',
+  form: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+  },
+  inputGroup: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  label: {
+    fontSize: '0.85rem',
+    fontWeight: '600',
+    color: '#334155',
+  },
+  input: {
+    padding: '11px 14px',
+    border: '1px solid #cbd5e1',
     borderRadius: '8px',
-    marginBottom: '24px',
-  },
-  infoText: {
-    margin: 0,
-    fontSize: '0.875rem',
-    color: '#475569',
-    lineHeight: '1.5',
+    fontSize: '0.95rem',
+    color: '#0f172a',
+    outline: 'none',
   },
   button: {
+    marginTop: '6px',
     width: '100%',
-    padding: '14px 20px',
-    backgroundColor: '#0f172a', // Matches enterprise icon
+    padding: '13px 20px',
+    backgroundColor: '#0f172a',
     color: '#ffffff',
     border: 'none',
     borderRadius: '8px',
-    fontSize: '1rem',
+    fontSize: '0.95rem',
     fontWeight: '600',
-    transition: 'all 0.2s ease',
-    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
   },
-  buttonContent: {
+  dividerRow: {
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
+    gap: '12px',
+    margin: '20px 0',
   },
-  spinner: {
-    width: '18px',
-    height: '18px',
-    animation: 'spin 1s linear infinite',
-  }
+  dividerLine: {
+    flex: 1,
+    height: '1px',
+    backgroundColor: '#e2e8f0',
+  },
+  dividerText: {
+    fontSize: '0.8rem',
+    color: '#94a3b8',
+    textTransform: 'uppercase',
+    fontWeight: '600',
+  },
+  demoButton: {
+    width: '100%',
+    padding: '11px 16px',
+    backgroundColor: '#f8fafc',
+    color: '#334155',
+    border: '1px solid #cbd5e1',
+    borderRadius: '8px',
+    fontSize: '0.9rem',
+    fontWeight: '600',
+  },
 };
-
-// Add this to your global CSS or index.css to make the spinner rotate
-const globalStyles = `
-  @keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-`;

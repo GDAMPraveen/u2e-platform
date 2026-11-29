@@ -1,9 +1,12 @@
 import React, { useEffect, useState, useContext } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { SeekerContext } from '../App';
 
 export default function JobListings() {
   const { seekerId } = useContext(SeekerContext);
+  const navigate = useNavigate();
+
   const [jobs, setJobs] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [applyingId, setApplyingId] = useState(null);
@@ -20,7 +23,7 @@ export default function JobListings() {
 
   const handleApply = async (jobId) => {
     if (!seekerId) {
-      setFeedback({ type: 'error', text: 'Please register and complete your profile before applying.' });
+      navigate('/signin');
       return;
     }
 
@@ -96,7 +99,7 @@ export default function JobListings() {
                   cursor: applyingId === job._id ? 'not-allowed' : 'pointer',
                 }}
               >
-                {applyingId === job._id ? 'Applying...' : 'Apply Now'}
+                {applyingId === job._id ? 'Applying...' : seekerId ? 'Apply Now' : 'Sign In to Apply'}
               </button>
             </div>
           ))}
