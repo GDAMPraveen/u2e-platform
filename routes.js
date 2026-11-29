@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const { Seeker, Admin, Job, Application } = require('./models');
+const { generateToken, requireAuth } = require('./auth');
 
 // Ensure 'uploads' directory exists
 const uploadDir = path.join(__dirname, 'uploads');
@@ -70,8 +71,11 @@ router.post('/seeker/register', async (req, res) => {
     });
 
     await seeker.save();
+    const token = generateToken({ id: seeker._id.toString(), role: 'seeker' });
+
     res.status(201).json({
       message: 'Account created successfully',
+      token,
       seekerId: seeker._id,
       name: seeker.name,
       isProfileComplete: seeker.isProfileComplete,
@@ -103,8 +107,11 @@ router.post('/seeker/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
+    const token = generateToken({ id: seeker._id.toString(), role: 'seeker' });
+
     res.json({
       message: 'Login successful',
+      token,
       seekerId: seeker._id,
       name: seeker.name,
       isProfileComplete: seeker.isProfileComplete,
@@ -114,14 +121,10 @@ router.post('/seeker/login', async (req, res) => {
   }
 });
 
-// 2. Upload Selfie
-router.post('/seeker/upload-selfie', upload.single('selfie'), async (req, res) => {
+// 2. Upload Selfie (Protected)
+router.post('/seeker/upload-selfie', requireAuth('seeker'), upload.single('selfie'), async (req, res) => {
   try {
-    const seekerId = req.body?.seekerId;
-    if (!seekerId) {
-      return res.status(400).json({ error: 'seekerId is required' });
-    }
-
+    const seekerId = req.user.id;
     const selfieUrl = req.file ? `/uploads/${req.file.filename}` : req.body?.selfieUrl;
 
     if (!selfieUrl) {
@@ -144,9 +147,10 @@ router.post('/seeker/upload-selfie', upload.single('selfie'), async (req, res) =
   }
 });
 
-// 3. Complete Profile Details + Resume Upload
+// 3. Complete Profile Details + Resume Upload (Protected)
 const handleProfileUpdate = async (req, res) => {
   try {
+    const seekerId = req.user.id;
     let { education, address, experience } = req.body;
 
     if (typeof education === 'string') {
@@ -159,7 +163,7 @@ const handleProfileUpdate = async (req, res) => {
       try { experience = JSON.parse(experience); } catch (e) {}
     }
 
-    const existing = await Seeker.findById(req.params.id);
+    const existing = await Seeker.findById(seekerId);
     if (!existing) {
       return res.status(404).json({ error: 'Seeker not found' });
     }
@@ -176,7 +180,7 @@ const handleProfileUpdate = async (req, res) => {
     );
 
     const updatedSeeker = await Seeker.findByIdAndUpdate(
-      req.params.id,
+      seekerId,
       {
         education: finalEducation,
         address: finalAddress,
@@ -193,10 +197,10 @@ const handleProfileUpdate = async (req, res) => {
   }
 };
 
-router.post('/seeker/profile/:id', upload.single('resume'), handleProfileUpdate);
-router.put('/seeker/profile/:id', upload.single('resume'), handleProfileUpdate);
+router.post('/seeker/profile/:id', requireAuth('seeker'), upload.single('resume'), handleProfileUpdate);
+router.put('/seeker/profile/:id', requireAuth('seeker'), upload.single('resume'), handleProfileUpdate);
 
-// 4. Job Listings
+// 4. Public Job Listings
 router.get('/jobs', async (req, res) => {
   try {
     const jobs = await Job.find({ status: 'open' }).sort({ createdAt: -1 });
@@ -206,10 +210,11 @@ router.get('/jobs', async (req, res) => {
   }
 });
 
-// 5. Apply for a Job
-router.post('/jobs/apply', async (req, res) => {
+// 5. Apply for a Job (Protected)
+router.post('/jobs/apply', requireAuth('seeker'), async (req, res) => {
   try {
-    const { seekerId, jobId } = req.body;
+    const seekerId = req.user.id;
+    const { jobId } = req.body;
 
     const seeker = await Seeker.findById(seekerId);
     if (!seeker) {
@@ -233,10 +238,10 @@ router.post('/jobs/apply', async (req, res) => {
   }
 });
 
-// 6. User Application Tracker
-router.get('/seeker/:seekerId/applications', async (req, res) => {
+// 6. User Application Tracker (Protected)
+router.get('/seeker/:seekerId/applications', requireAuth('seeker'), async (req, res) => {
   try {
-    const applications = await Application.find({ seekerId: req.params.seekerId })
+    const applications = await Application.find({ seekerId: req.user.id })
       .populate('jobId', 'title companyName location salaryRange status')
       .sort({ createdAt: -1 });
     res.json(applications);
@@ -255,8 +260,11 @@ router.post('/admin/seed', async (req, res) => {
     const admin = new Admin({ username, password, companyName });
     await admin.save();
 
+    const token = generateToken({ id: admin._id.toString(), role: 'admin' });
+
     res.status(201).json({
       message: 'Admin account created',
+      token,
       admin: {
         _id: admin._id,
         username: admin.username,
@@ -284,15 +292,23 @@ router.post('/admin/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid admin credentials' });
     }
 
-    res.json({ message: 'Admin login successful', adminId: admin._id, companyName: admin.companyName });
+    const token = generateToken({ id: admin._id.toString(), role: 'admin' });
+
+    res.json({
+      message: 'Admin login successful',
+      token,
+      adminId: admin._id,
+      companyName: admin.companyName,
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
-router.post('/admin/jobs', async (req, res) => {
+router.post('/admin/jobs', requireAuth('admin'), async (req, res) => {
   try {
-    const { adminId, companyName, title, description, skillsRequired, location, salaryRange } = req.body;
+    const adminId = req.user.id;
+    const { companyName, title, description, skillsRequired, location, salaryRange } = req.body;
     const job = new Job({ adminId, companyName, title, description, skillsRequired, location, salaryRange });
     await job.save();
     res.status(201).json({ message: 'Job created successfully', job });
@@ -301,9 +317,9 @@ router.post('/admin/jobs', async (req, res) => {
   }
 });
 
-router.get('/admin/:adminId/jobs-overview', async (req, res) => {
+router.get('/admin/:adminId/jobs-overview', requireAuth('admin'), async (req, res) => {
   try {
-    const jobs = await Job.find({ adminId: req.params.adminId }).sort({ createdAt: -1 });
+    const jobs = await Job.find({ adminId: req.user.id }).sort({ createdAt: -1 });
 
     const jobsWithCounts = await Promise.all(
       jobs.map(async (job) => {
@@ -317,8 +333,13 @@ router.get('/admin/:adminId/jobs-overview', async (req, res) => {
   }
 });
 
-router.get('/admin/jobs/:jobId/candidates', async (req, res) => {
+router.get('/admin/jobs/:jobId/candidates', requireAuth('admin'), async (req, res) => {
   try {
+    const job = await Job.findOne({ _id: req.params.jobId, adminId: req.user.id });
+    if (!job) {
+      return res.status(404).json({ error: 'Job not found or access denied.' });
+    }
+
     const applications = await Application.find({ jobId: req.params.jobId })
       .populate('seekerId', 'name mobile email panNumber selfieUrl resumeUrl education address experience')
       .sort({ createdAt: -1 });
@@ -328,7 +349,7 @@ router.get('/admin/jobs/:jobId/candidates', async (req, res) => {
   }
 });
 
-router.patch('/admin/applications/:applicationId/status', async (req, res) => {
+router.patch('/admin/applications/:applicationId/status', requireAuth('admin'), async (req, res) => {
   try {
     const { status } = req.body;
     const application = await Application.findByIdAndUpdate(
