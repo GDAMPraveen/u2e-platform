@@ -20,9 +20,9 @@ app.use(helmet({
 
 app.use(morgan('dev'));
 
-// Support multiple comma-separated Vercel URLs in CLIENT_URL
+// Support multiple comma-separated Vercel URLs in CLIENT_URL (strip trailing slashes)
 const allowedOrigins = process.env.CLIENT_URL
-  ? process.env.CLIENT_URL.split(',').map((url) => url.trim())
+  ? process.env.CLIENT_URL.split(',').map((url) => url.trim().replace(/\/$/, ''))
   : '*';
 
 app.use(cors({

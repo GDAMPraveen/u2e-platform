@@ -65,7 +65,7 @@ router.post('/seeker/register', async (req, res) => {
       email,
       isEmailVerified: true,
       aadharNumber,
-      panNumber,
+      panNumber: panNumber?.trim() ? panNumber.trim().toUpperCase() : null,
     });
 
     await seeker.save();
@@ -218,7 +218,16 @@ router.post('/admin/seed', async (req, res) => {
     const { username, password, companyName } = req.body;
     const admin = new Admin({ username, password, companyName });
     await admin.save();
-    res.status(201).json({ message: 'Admin account created', admin });
+
+    res.status(201).json({
+      message: 'Admin account created',
+      admin: {
+        _id: admin._id,
+        username: admin.username,
+        companyName: admin.companyName,
+        role: admin.role,
+      },
+    });
   } catch (error) {
     if (error.code === 11000) return res.status(400).json({ error: 'Username already exists.' });
     res.status(400).json({ error: error.message });
