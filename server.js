@@ -20,15 +20,27 @@ app.use(helmet({
 
 app.use(morgan('dev'));
 
-// Support multiple comma-separated Vercel URLs in CLIENT_URL (strip trailing slashes)
+// Support multiple comma-separated URLs in CLIENT_URL + Vercel preview/production URLs
 const allowedOrigins = process.env.CLIENT_URL
   ? process.env.CLIENT_URL.split(',').map((url) => url.trim().replace(/\/$/, ''))
-  : '*';
+  : [];
 
 app.use(cors({
-  origin: allowedOrigins,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  credentials: allowedOrigins !== '*',
+  origin: (origin, callback) => {
+    // Allow requests with no origin (curl, Postman, mobile apps)
+    if (!origin) return callback(null, true);
+
+    const isAllowedStatic = allowedOrigins.includes(origin);
+    const isYourVercelApp = /^https:\/\/u2e-platform-.*\.vercel\.app$/.test(origin);
+
+    if (isAllowedStatic || isYourVercelApp || allowedOrigins.length === 0) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  credentials: true,
 }));
 
 app.use(express.json({ limit: '1mb' }));
