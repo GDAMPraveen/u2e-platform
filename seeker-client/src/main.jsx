@@ -4,7 +4,7 @@ import axios from 'axios';
 import App from './App.jsx';
 import './index.css';
 
-axios.defaults.baseURL = import.meta.env.VITE_API_URL || '';
+axios.defaults.baseURL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -13,8 +13,7 @@ if (!rootElement) {
   );
 }
 
-const root = createRoot(rootElement);
-root.render(
+createRoot(rootElement).render(
   <StrictMode>
     <App />
   </StrictMode>

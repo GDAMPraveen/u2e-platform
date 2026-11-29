@@ -4,7 +4,7 @@ import axios from 'axios';
 import './index.css';
 import App from './App.jsx';
 
-axios.defaults.baseURL = import.meta.env.VITE_API_URL || '';
+axios.defaults.baseURL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

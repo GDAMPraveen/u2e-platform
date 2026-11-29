@@ -6,23 +6,22 @@ import { SeekerContext } from '../App';
 export default function Register() {
   const navigate = useNavigate();
   const { saveSeekerId } = useContext(SeekerContext);
-  
+
   const [form, setForm] = useState({
     name: '',
     mobile: '',
     email: '',
     aadharNumber: '',
-    panNumber: ''
+    panNumber: '',
   });
-  
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
-  // A single handler keeps the JSX clean and easy to read
   const handleChange = (e) => {
     setForm({
       ...form,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
   };
 
@@ -31,8 +30,16 @@ export default function Register() {
     setIsSubmitting(true);
     setError(null);
 
+    const payload = {
+      name: form.name.trim(),
+      mobile: form.mobile.trim(),
+      email: form.email.trim(),
+      aadharNumber: form.aadharNumber.trim(),
+      panNumber: form.panNumber.trim() ? form.panNumber.trim().toUpperCase() : undefined,
+    };
+
     try {
-      const res = await axios.post('/api/seeker/register', form);
+      const res = await axios.post('/api/seeker/register', payload);
       saveSeekerId(res.data.seekerId);
       navigate('/upload-selfie');
     } catch (err) {
@@ -50,52 +57,48 @@ export default function Register() {
           <p style={styles.subtitle}>Step 1: Basic Information</p>
         </div>
 
-        {error && (
-          <div style={styles.errorBox}>
-            {error}
-          </div>
-        )}
+        {error && <div style={styles.errorBox}>{error}</div>}
 
         <form onSubmit={handleSubmit} style={styles.form}>
           <div style={styles.inputGroup}>
             <label style={styles.label} htmlFor="name">Full Name *</label>
-            <input 
+            <input
               id="name"
               name="name"
-              placeholder="e.g. Jane Doe" 
-              required 
-              value={form.name} 
-              onChange={handleChange} 
-              style={styles.input} 
+              placeholder="e.g. Jane Doe"
+              required
+              value={form.name}
+              onChange={handleChange}
+              style={styles.input}
             />
           </div>
 
           <div style={styles.row}>
             <div style={styles.inputGroup}>
               <label style={styles.label} htmlFor="mobile">Mobile Number *</label>
-              <input 
+              <input
                 id="mobile"
                 name="mobile"
                 type="tel"
-                placeholder="10-digit mobile number" 
-                required 
-                value={form.mobile} 
-                onChange={handleChange} 
-                style={styles.input} 
+                placeholder="10-digit mobile number"
+                required
+                value={form.mobile}
+                onChange={handleChange}
+                style={styles.input}
               />
             </div>
 
             <div style={styles.inputGroup}>
               <label style={styles.label} htmlFor="email">Email Address *</label>
-              <input 
+              <input
                 id="email"
                 name="email"
-                type="email" 
-                placeholder="jane@example.com" 
-                required 
-                value={form.email} 
-                onChange={handleChange} 
-                style={styles.input} 
+                type="email"
+                placeholder="jane@example.com"
+                required
+                value={form.email}
+                onChange={handleChange}
+                style={styles.input}
               />
             </div>
           </div>
@@ -103,37 +106,37 @@ export default function Register() {
           <div style={styles.row}>
             <div style={styles.inputGroup}>
               <label style={styles.label} htmlFor="aadharNumber">Aadhaar Number *</label>
-              <input 
+              <input
                 id="aadharNumber"
                 name="aadharNumber"
-                placeholder="12-digit number" 
-                required 
-                value={form.aadharNumber} 
-                onChange={handleChange} 
-                style={styles.input} 
+                placeholder="12-digit number"
+                required
+                value={form.aadharNumber}
+                onChange={handleChange}
+                style={styles.input}
               />
             </div>
 
             <div style={styles.inputGroup}>
               <label style={styles.label} htmlFor="panNumber">PAN Number (Optional)</label>
-              <input 
+              <input
                 id="panNumber"
                 name="panNumber"
-                placeholder="e.g. ABCDE1234F" 
-                value={form.panNumber} 
-                onChange={handleChange} 
-                style={styles.input} 
+                placeholder="e.g. ABCDE1234F"
+                value={form.panNumber}
+                onChange={handleChange}
+                style={styles.input}
               />
             </div>
           </div>
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={isSubmitting}
             style={{
               ...styles.submitButton,
               opacity: isSubmitting ? 0.7 : 1,
-              cursor: isSubmitting ? 'not-allowed' : 'pointer'
+              cursor: isSubmitting ? 'not-allowed' : 'pointer',
             }}
           >
             {isSubmitting ? 'Creating Account...' : 'Continue to Photo Upload'}
@@ -144,7 +147,6 @@ export default function Register() {
   );
 }
 
-// Extracted styles
 const styles = {
   container: {
     display: 'flex',
@@ -222,12 +224,12 @@ const styles = {
   submitButton: {
     marginTop: '12px',
     padding: '14px 24px',
-    backgroundColor: '#2563eb', // Trustworthy tech blue
+    backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
     borderRadius: '8px',
     fontSize: '1rem',
     fontWeight: '600',
     transition: 'background-color 0.2s',
-  }
+  },
 };

@@ -3,40 +3,53 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { SeekerContext } from '../App';
 
-export default function Register() {
+export default function UploadSelfie() {
   const navigate = useNavigate();
-  const { saveSeekerId } = useContext(SeekerContext);
-  
-  const [form, setForm] = useState({
-    name: '',
-    mobile: '',
-    email: '',
-    aadharNumber: '',
-    panNumber: ''
-  });
-  
+  const { seekerId } = useContext(SeekerContext);
+
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
-  // A single handler keeps the JSX clean and easy to read
-  const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value
-    });
+  const handleFileChange = (e) => {
+    const selected = e.target.files?.[0];
+    setError(null);
+
+    if (!selected) {
+      setFile(null);
+      setPreview(null);
+      return;
+    }
+
+    if (selected.size > 5 * 1024 * 1024) {
+      setError('Image must be smaller than 5 MB.');
+      return;
+    }
+
+    setFile(selected);
+    setPreview(URL.createObjectURL(selected));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!file) {
+      setError('Please select a photo before continuing.');
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
 
+    const data = new FormData();
+    data.append('seekerId', seekerId);
+    data.append('selfie', file);
+
     try {
-      const res = await axios.post('/api/seeker/register', form);
-      saveSeekerId(res.data.seekerId);
-      navigate('/upload-selfie');
+      await axios.post('/api/seeker/upload-selfie', data);
+      navigate('/profile');
     } catch (err) {
-      setError(err.response?.data?.error || 'Registration failed. Please try again.');
+      setError(err.response?.data?.error || 'Failed to upload photo. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -46,97 +59,39 @@ export default function Register() {
     <div style={styles.container}>
       <div style={styles.card}>
         <div style={styles.header}>
-          <h2 style={styles.title}>Create Candidate Account</h2>
-          <p style={styles.subtitle}>Step 1: Basic Information</p>
+          <h2 style={styles.title}>Upload Your Photo</h2>
+          <p style={styles.subtitle}>Step 2: Identity Verification</p>
         </div>
 
-        {error && (
-          <div style={styles.errorBox}>
-            {error}
-          </div>
-        )}
+        {error && <div style={styles.errorBox}>{error}</div>}
 
         <form onSubmit={handleSubmit} style={styles.form}>
-          <div style={styles.inputGroup}>
-            <label style={styles.label} htmlFor="name">Full Name *</label>
-            <input 
-              id="name"
-              name="name"
-              placeholder="e.g. Jane Doe" 
-              required 
-              value={form.name} 
-              onChange={handleChange} 
-              style={styles.input} 
+          {preview && (
+            <div style={styles.previewWrapper}>
+              <img src={preview} alt="Selected preview" style={styles.previewImage} />
+            </div>
+          )}
+
+          <div style={styles.uploadBox}>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/jpg"
+              onChange={handleFileChange}
+              required
             />
+            <small style={styles.helperText}>Accepted formats: JPG, PNG. Max size: 5 MB.</small>
           </div>
 
-          <div style={styles.row}>
-            <div style={styles.inputGroup}>
-              <label style={styles.label} htmlFor="mobile">Mobile Number *</label>
-              <input 
-                id="mobile"
-                name="mobile"
-                type="tel"
-                placeholder="10-digit mobile number" 
-                required 
-                value={form.mobile} 
-                onChange={handleChange} 
-                style={styles.input} 
-              />
-            </div>
-
-            <div style={styles.inputGroup}>
-              <label style={styles.label} htmlFor="email">Email Address *</label>
-              <input 
-                id="email"
-                name="email"
-                type="email" 
-                placeholder="jane@example.com" 
-                required 
-                value={form.email} 
-                onChange={handleChange} 
-                style={styles.input} 
-              />
-            </div>
-          </div>
-
-          <div style={styles.row}>
-            <div style={styles.inputGroup}>
-              <label style={styles.label} htmlFor="aadharNumber">Aadhaar Number *</label>
-              <input 
-                id="aadharNumber"
-                name="aadharNumber"
-                placeholder="12-digit number" 
-                required 
-                value={form.aadharNumber} 
-                onChange={handleChange} 
-                style={styles.input} 
-              />
-            </div>
-
-            <div style={styles.inputGroup}>
-              <label style={styles.label} htmlFor="panNumber">PAN Number (Optional)</label>
-              <input 
-                id="panNumber"
-                name="panNumber"
-                placeholder="e.g. ABCDE1234F" 
-                value={form.panNumber} 
-                onChange={handleChange} 
-                style={styles.input} 
-              />
-            </div>
-          </div>
-
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={isSubmitting}
             style={{
               ...styles.submitButton,
               opacity: isSubmitting ? 0.7 : 1,
-              cursor: isSubmitting ? 'not-allowed' : 'pointer'
+              cursor: isSubmitting ? 'not-allowed' : 'pointer',
             }}
           >
-            {isSubmitting ? 'Creating Account...' : 'Continue to Photo Upload'}
+            {isSubmitting ? 'Uploading Photo...' : 'Continue to Profile Details'}
           </button>
         </form>
       </div>
@@ -144,90 +99,85 @@ export default function Register() {
   );
 }
 
-// Extracted styles
 const styles = {
   container: {
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
-    minHeight: '80vh',
+    minHeight: '75vh',
     padding: '20px',
     fontFamily: 'system-ui, -apple-system, sans-serif',
-    backgroundColor: '#f9fafb',
   },
   card: {
     backgroundColor: '#ffffff',
     width: '100%',
-    maxWidth: '600px',
-    padding: '40px',
+    maxWidth: '500px',
+    padding: '36px',
     borderRadius: '12px',
-    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
     border: '1px solid #e5e7eb',
+    textAlign: 'center',
   },
   header: {
-    textAlign: 'center',
-    marginBottom: '32px',
+    marginBottom: '24px',
   },
   title: {
     margin: 0,
-    fontSize: '1.75rem',
+    fontSize: '1.6rem',
     fontWeight: '700',
     color: '#111827',
   },
   subtitle: {
     margin: '8px 0 0 0',
     color: '#6b7280',
-    fontSize: '1rem',
+    fontSize: '0.95rem',
   },
   errorBox: {
     backgroundColor: '#fef2f2',
     color: '#991b1b',
     padding: '12px 16px',
     borderRadius: '8px',
-    marginBottom: '24px',
+    marginBottom: '20px',
     border: '1px solid #fecaca',
     fontSize: '0.875rem',
-    textAlign: 'center',
   },
   form: {
     display: 'flex',
     flexDirection: 'column',
     gap: '20px',
   },
-  row: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-    gap: '20px',
+  previewWrapper: {
+    display: 'flex',
+    justifyContent: 'center',
   },
-  inputGroup: {
+  previewImage: {
+    width: '140px',
+    height: '140px',
+    objectFit: 'cover',
+    borderRadius: '50%',
+    border: '3px solid #dbeafe',
+  },
+  uploadBox: {
     display: 'flex',
     flexDirection: 'column',
+    alignItems: 'center',
     gap: '8px',
-  },
-  label: {
-    fontSize: '0.875rem',
-    fontWeight: '600',
-    color: '#374151',
-  },
-  input: {
-    padding: '12px 14px',
-    border: '1px solid #d1d5db',
+    padding: '20px',
+    backgroundColor: '#f9fafb',
     borderRadius: '8px',
-    fontSize: '1rem',
-    color: '#111827',
-    outline: 'none',
-    transition: 'border-color 0.2s',
-    backgroundColor: '#fff',
+    border: '1px dashed #d1d5db',
+  },
+  helperText: {
+    color: '#6b7280',
+    fontSize: '0.75rem',
   },
   submitButton: {
-    marginTop: '12px',
     padding: '14px 24px',
-    backgroundColor: '#2563eb', // Trustworthy tech blue
+    backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
     borderRadius: '8px',
     fontSize: '1rem',
     fontWeight: '600',
-    transition: 'background-color 0.2s',
-  }
+  },
 };
