@@ -4,11 +4,16 @@ npm-debug.log*
 yarn-error.log*
 
 # Production builds
-/frontend/build
-/frontend/dist
-/backend/build
+dist/
+build/
+admin-client/dist/
+seeker-client/dist/
 
-# Environment variables (NEVER push this to GitHub)
+# User uploads (keep folder structure, ignore files)
+uploads/*
+!uploads/.gitkeep
+
+# Environment variables
 .env
 .env.local
 .env.development.local

@@ -3,7 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const bcrypt = require('bcryptjs'); // Required for secure login
+const bcrypt = require('bcryptjs');
 const { Seeker, Admin, Job, Application } = require('./models');
 
 // Ensure 'uploads' directory exists
@@ -12,20 +12,26 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-// Configure Secure Multer Storage & Limits
+// Configure Multer Storage & Limits
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, 'uploads/');
+    cb(null, uploadDir);
   },
   filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
     cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname).toLowerCase());
-  }
+  },
 });
 
-// Security: Restrict file types and size (5MB max)
 const fileFilter = (req, file, cb) => {
-  const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+  const allowedMimeTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/jpg',
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ];
   if (allowedMimeTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
@@ -33,10 +39,10 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
-const upload = multer({ 
-  storage, 
+const upload = multer({
+  storage,
   limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
-  fileFilter 
+  fileFilter,
 });
 
 // ===================================================
@@ -59,13 +65,12 @@ router.post('/seeker/register', async (req, res) => {
       email,
       isEmailVerified: true,
       aadharNumber,
-      panNumber
+      panNumber,
     });
 
     await seeker.save();
     res.status(201).json({ message: 'Registration initial step completed', seekerId: seeker._id });
   } catch (error) {
-    // Handle MongoDB duplicate key errors cleanly
     if (error.code === 11000) {
       return res.status(400).json({ error: 'User with this Email, Mobile, or Aadhaar already exists.' });
     }
@@ -73,7 +78,7 @@ router.post('/seeker/register', async (req, res) => {
   }
 });
 
-// 2. Upload Selfie (Strictly expects a 'selfie' file field)
+// 2. Upload Selfie
 router.post('/seeker/upload-selfie', upload.single('selfie'), async (req, res) => {
   try {
     const seekerId = req.body?.seekerId;
@@ -81,7 +86,6 @@ router.post('/seeker/upload-selfie', upload.single('selfie'), async (req, res) =
       return res.status(400).json({ error: 'seekerId is required' });
     }
 
-    // req.file is populated by upload.single()
     const selfieUrl = req.file ? `/uploads/${req.file.filename}` : req.body?.selfieUrl;
 
     if (!selfieUrl) {
@@ -104,29 +108,31 @@ router.post('/seeker/upload-selfie', upload.single('selfie'), async (req, res) =
   }
 });
 
-// 3. Complete Profile Details + Resume Upload (Strictly expects a 'resume' file field)
+// 3. Complete Profile Details + Resume Upload
 const handleProfileUpdate = async (req, res) => {
   try {
     let { education, address, experience } = req.body;
 
-    // Parse incoming stringified JSON from FormData
-    if (typeof education === 'string') try { education = JSON.parse(education); } catch (e) {}
-    if (typeof address === 'string') try { address = JSON.parse(address); } catch (e) {}
-    if (typeof experience === 'string') try { experience = JSON.parse(experience); } catch (e) {}
+    if (typeof education === 'string') {
+      try { education = JSON.parse(education); } catch (e) {}
+    }
+    if (typeof address === 'string') {
+      try { address = JSON.parse(address); } catch (e) {}
+    }
+    if (typeof experience === 'string') {
+      try { experience = JSON.parse(experience); } catch (e) {}
+    }
 
     const existing = await Seeker.findById(req.params.id);
     if (!existing) {
       return res.status(404).json({ error: 'Seeker not found' });
     }
 
-    // Assign new resume URL if a file was uploaded, otherwise keep existing
     const resumeUrl = req.file ? `/uploads/${req.file.filename}` : existing.resumeUrl;
-    
     const finalEducation = education || existing.education;
     const finalAddress = address || existing.address;
     const finalExperience = experience || existing.experience;
 
-    // Verify minimum requirements for a "Complete Profile"
     const isComplete = Boolean(
       finalEducation?.length > 0 &&
       finalAddress && (finalAddress.city || finalAddress.street) &&
@@ -139,8 +145,8 @@ const handleProfileUpdate = async (req, res) => {
         education: finalEducation,
         address: finalAddress,
         experience: finalExperience,
-        resumeUrl: resumeUrl,
-        isProfileComplete: isComplete
+        resumeUrl,
+        isProfileComplete: isComplete,
       },
       { returnDocument: 'after' }
     );
@@ -153,7 +159,6 @@ const handleProfileUpdate = async (req, res) => {
 
 router.post('/seeker/profile/:id', upload.single('resume'), handleProfileUpdate);
 router.put('/seeker/profile/:id', upload.single('resume'), handleProfileUpdate);
-
 
 // 4. Job Listings
 router.get('/jobs', async (req, res) => {
@@ -176,8 +181,8 @@ router.post('/jobs/apply', async (req, res) => {
     }
 
     if (!seeker.isProfileComplete) {
-      return res.status(403).json({ 
-        error: 'Incomplete profile. Please complete your education, address, and resume upload before applying.' 
+      return res.status(403).json({
+        error: 'Incomplete profile. Please complete your education, address, and resume upload before applying.',
       });
     }
 
@@ -204,7 +209,6 @@ router.get('/seeker/:seekerId/applications', async (req, res) => {
   }
 });
 
-
 // ===================================================
 // ADMIN FLOW
 // ===================================================
@@ -221,19 +225,15 @@ router.post('/admin/seed', async (req, res) => {
   }
 });
 
-// 🔐 SECURE ADMIN LOGIN
 router.post('/admin/login', async (req, res) => {
   try {
     const { username, password } = req.body;
-    
-    // We must use `.select('+password')` because we hid it in the Schema
+
     const admin = await Admin.findOne({ username }).select('+password');
-    
     if (!admin) {
       return res.status(401).json({ error: 'Invalid admin credentials' });
     }
 
-    // Securely compare the plain text password with the hashed database password
     const isMatch = await bcrypt.compare(password, admin.password);
     if (!isMatch) {
       return res.status(401).json({ error: 'Invalid admin credentials' });
@@ -259,8 +259,7 @@ router.post('/admin/jobs', async (req, res) => {
 router.get('/admin/:adminId/jobs-overview', async (req, res) => {
   try {
     const jobs = await Job.find({ adminId: req.params.adminId }).sort({ createdAt: -1 });
-    
-    // Using Promise.all to fetch applicant counts concurrently for better performance
+
     const jobsWithCounts = await Promise.all(
       jobs.map(async (job) => {
         const count = await Application.countDocuments({ jobId: job._id });
@@ -292,9 +291,9 @@ router.patch('/admin/applications/:applicationId/status', async (req, res) => {
       { status },
       { returnDocument: 'after' }
     );
-    
+
     if (!application) return res.status(404).json({ error: 'Application not found' });
-    
+
     res.json({ message: `Candidate status changed to ${status}`, application });
   } catch (error) {
     res.status(400).json({ error: error.message });
