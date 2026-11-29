@@ -1,5 +1,5 @@
-import React, { createContext, useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, NavLink, Navigate, useLocation } from 'react-router-dom';
+import React, { createContext, useState } from 'react';
+import { BrowserRouter, Routes, Route, NavLink, Navigate } from 'react-router-dom';
 
 // Page Imports
 import AdminLogin from './pages/AdminLogin';
@@ -19,19 +19,30 @@ const ProtectedRoute = ({ admin, children }) => {
 };
 
 export default function App() {
-  // Lazy initialize state from localStorage
-  const [admin, setAdmin] = useState(() => 
-    JSON.parse(localStorage.getItem('adminInfo') || 'null')
-  );
+  // Lazy initialize state from localStorage (only if a valid JWT token is also present)
+  const [admin, setAdmin] = useState(() => {
+    const token = localStorage.getItem('adminToken');
+    const info = localStorage.getItem('adminInfo');
+    if (!token || !info) return null;
+    try {
+      return JSON.parse(info);
+    } catch {
+      return null;
+    }
+  });
 
   const login = (data) => {
     setAdmin(data);
     localStorage.setItem('adminInfo', JSON.stringify(data));
+    if (data.token) {
+      localStorage.setItem('adminToken', data.token);
+    }
   };
 
   const logout = () => {
     setAdmin(null);
     localStorage.removeItem('adminInfo');
+    localStorage.removeItem('adminToken');
   };
 
   return (
@@ -59,7 +70,6 @@ export default function App() {
 
             {admin && (
               <nav style={styles.navContainer}>
-                {/* NavLink allows us to style the active tab automatically */}
                 <NavLink 
                   to="/jobs" 
                   style={({ isActive }) => isActive ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}
@@ -213,5 +223,5 @@ const styles = {
     maxWidth: '1200px',
     margin: '0 auto',
     padding: '32px 20px',
-  }
+  },
 };

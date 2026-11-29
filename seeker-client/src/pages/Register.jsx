@@ -43,6 +43,7 @@ export default function Register() {
         seekerId: res.data.seekerId,
         name: res.data.name,
         isProfileComplete: res.data.isProfileComplete,
+        token: res.data.token,
       });
       navigate('/upload-selfie');
     } catch (err) {

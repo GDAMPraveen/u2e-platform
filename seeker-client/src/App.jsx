@@ -18,15 +18,22 @@ const ProtectedRoute = ({ seekerId, children }) => {
 };
 
 export default function App() {
-  const [seekerId, setSeekerId] = useState(() => localStorage.getItem('seekerId') || '');
-  const [seekerName, setSeekerName] = useState(() => localStorage.getItem('seekerName') || '');
+  const [seekerId, setSeekerId] = useState(() => {
+    const token = localStorage.getItem('seekerToken');
+    return token ? localStorage.getItem('seekerId') || '' : '';
+  });
+  const [seekerName, setSeekerName] = useState(() => {
+    const token = localStorage.getItem('seekerToken');
+    return token ? localStorage.getItem('seekerName') || '' : '';
+  });
   const [profile, setProfile] = useState(null);
 
-  const saveSeekerSession = ({ seekerId: id, name }) => {
+  const saveSeekerSession = ({ seekerId: id, name, token }) => {
     setSeekerId(id);
     setSeekerName(name || '');
     localStorage.setItem('seekerId', id);
     if (name) localStorage.setItem('seekerName', name);
+    if (token) localStorage.setItem('seekerToken', token);
   };
 
   const logout = () => {
@@ -35,6 +42,7 @@ export default function App() {
     setProfile(null);
     localStorage.removeItem('seekerId');
     localStorage.removeItem('seekerName');
+    localStorage.removeItem('seekerToken');
   };
 
   return (

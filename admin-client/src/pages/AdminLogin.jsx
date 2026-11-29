@@ -40,6 +40,7 @@ export default function AdminLogin() {
         login({
           adminId: res.data.adminId,
           companyName: res.data.companyName,
+          token: res.data.token,
         });
       } else {
         const res = await axios.post('/api/admin/seed', {
@@ -51,6 +52,7 @@ export default function AdminLogin() {
         login({
           adminId: res.data.admin._id,
           companyName: res.data.admin.companyName,
+          token: res.data.token,
         });
       }
 
@@ -81,6 +83,7 @@ export default function AdminLogin() {
       login({
         adminId: res.data.admin._id,
         companyName: res.data.admin.companyName,
+        token: res.data.token,
       });
 
       navigate('/jobs');

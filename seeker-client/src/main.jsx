@@ -6,6 +6,14 @@ import './index.css';
 
 axios.defaults.baseURL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
+axios.interceptors.request.use((config) => {
+  const token = localStorage.getItem('seekerToken');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error(

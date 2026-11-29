@@ -30,6 +30,7 @@ export default function Login() {
         seekerId: res.data.seekerId,
         name: res.data.name,
         isProfileComplete: res.data.isProfileComplete,
+        token: res.data.token,
       });
 
       navigate(res.data.isProfileComplete ? '/jobs' : '/profile');
